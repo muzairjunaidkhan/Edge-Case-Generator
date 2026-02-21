@@ -1,0 +1,56 @@
+{
+  "name": "edge-case-generator",
+  "displayName": "Edge Case Generator",
+  "description": "Analyze functions and generate comprehensive test cases, edge cases, and risk analysis",
+  "version": "0.1.0",
+  "publisher": "edge-case-gen",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": [
+    "Testing"
+  ],
+  "icon": "media/icon.png",
+  "activationEvents": [],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "edgeCaseGenerator.analyzeFunction",
+        "title": "Edge Case Generator: Analyze Function"
+      },
+      {
+        "command": "edgeCaseGenerator.analyzeSelection",
+        "title": "Edge Case Generator: Analyze Selection"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "edgeCaseGenerator.analyzeSelection",
+          "when": "editorHasSelection",
+          "group": "navigation"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "edgeCaseGenerator.analyzeFunction",
+        "key": "ctrl+shift+alt+e",
+        "mac": "cmd+shift+alt+e",
+        "when": "editorTextFocus"
+      }
+    ]
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "lint": "eslint src --ext ts"
+  },
+  "devDependencies": {
+    "@types/vscode": "^1.80.0",
+    "@types/node": "^20.4.5",
+    "typescript": "^5.1.6"
+  }
+}
