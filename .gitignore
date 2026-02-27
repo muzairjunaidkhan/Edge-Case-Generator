@@ -1,0 +1,10 @@
+node_modules/
+dist/
+*.vsix
+.DS_Store
+*.map
+Out/
+.vscode-test/
+.vscode/
+launch.json
+settings.json

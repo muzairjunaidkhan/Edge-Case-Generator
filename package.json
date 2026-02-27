@@ -1,0 +1,90 @@
+{
+  "name": "codeguard",
+  "displayName": "CodeGuard",
+  "description": "Local, offline static analysis engine for JavaScript and TypeScript. Analysis triggers on file save only. No network calls.",
+  "version": "0.1.0",
+  "publisher": "codeguard",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Linters",
+    "Programming Languages"
+  ],
+  "activationEvents": [
+    "onLanguage:javascript",
+    "onLanguage:typescript",
+    "onLanguage:javascriptreact",
+    "onLanguage:typescriptreact"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "configuration": {
+      "title": "CodeGuard",
+      "properties": {
+        "codeguard.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable CodeGuard analysis"
+        },
+        "codeguard.ignorePaths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "node_modules",
+            "dist",
+            "build",
+            ".next",
+            "out"
+          ],
+          "description": "Paths to ignore during analysis (prefix matching)"
+        },
+        "codeguard.rules": {
+          "type": "object",
+          "default": {},
+          "description": "Rule-specific configuration (enabled, severity overrides)"
+        }
+      }
+    },
+    "commands": [
+      {
+        "command": "codeguard.analyzeFile",
+        "title": "CodeGuard: Analyze Current File"
+      },
+      {
+        "command": "codeguard.analyzeWorkspace",
+        "title": "CodeGuard: Analyze Workspace"
+      },
+      {
+        "command": "codeguard.clearCache",
+        "title": "CodeGuard: Clear Cache and Reanalyze"
+      },
+      {
+        "command": "codeguard.showReport",
+        "title": "CodeGuard: Show Report"
+      },
+      {
+        "command": "codeguard.openSettings",
+        "title": "CodeGuard: Open Settings"
+      }
+    ]
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "pretest": "npm run compile",
+    "test": "echo 'No tests configured yet'",
+    "lint": "eslint src --ext ts"
+  },
+  "devDependencies": {
+    "@types/node": "^18.0.0",
+    "@types/vscode": "^1.85.0",
+    "typescript": "^5.3.0"
+  },
+  "dependencies": {
+    "ts-morph": "^21.0.1"
+  }
+}
