@@ -113,6 +113,16 @@ export class SemanticManager {
   }
 
   /**
+   * Get the ts-morph Project for API access.
+   */
+  getProject(): ts_morph.Project {
+    if (!this.project) {
+      throw new Error('SemanticManager not initialized');
+    }
+    return this.project;
+  }
+
+  /**
    * Check if browser context is detected.
    */
   getIsBrowserContext(): boolean {

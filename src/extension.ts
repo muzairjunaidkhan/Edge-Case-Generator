@@ -13,6 +13,16 @@ import { StatusBar } from './ui/statusBar';
 import { ReportPanel } from './ui/reportPanel';
 import { isSupportedFile, isIgnoredPath } from './utils/fileUtils';
 
+// V2 Imports
+import { DependencyGraphManager } from './engine/dependencyGraph';
+import { GitAnalyzer } from './engine/gitAnalyzer';
+import { SuppressionParser } from './engine/suppressionParser';
+import { ComplexityAnalyzer } from './engine/complexityAnalyzer';
+import { DeadCodeDetector } from './engine/deadCodeDetector';
+import { AutofixEngine } from './engine/autofixEngine';
+import { CodeActionProvider } from './ui/codeActionProvider';
+import { FileHasher } from './cache/fileHasher';
+
 // Global instances
 let semanticManager: SemanticManager;
 let workspaceIndexer: WorkspaceIndexer;
@@ -26,13 +36,22 @@ let statusBar: StatusBar;
 let reportPanel: ReportPanel;
 let disposables: vscode.Disposable[] = [];
 
+// V2 Global instances
+let dependencyGraph: DependencyGraphManager;
+let gitAnalyzer: GitAnalyzer;
+let suppressionParser: SuppressionParser;
+let complexityAnalyzer: ComplexityAnalyzer;
+let deadCodeDetector: DeadCodeDetector;
+let autofixEngine: AutofixEngine;
+let codeActionProvider: CodeActionProvider;
+
 /**
  * Extension activation entry point.
  */
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
   try {
     Logger.initialize();
-    Logger.info('Activating CodeGuard extension...');
+    Logger.info('Activating CodeGuard v2 extension...');
 
     // Initialize core components
     semanticManager = new SemanticManager();
@@ -54,6 +73,29 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       projectStats
     );
 
+    // Initialize V2 components
+    const fileHasher = new FileHasher();
+    dependencyGraph = new DependencyGraphManager(fileHasher);
+    gitAnalyzer = new GitAnalyzer(vscode.workspace.workspaceFolders?.[0]?.uri.fsPath || process.cwd());
+    suppressionParser = new SuppressionParser();
+    complexityAnalyzer = new ComplexityAnalyzer();
+    deadCodeDetector = new DeadCodeDetector(semanticManager.getProject());
+    autofixEngine = new AutofixEngine();
+    codeActionProvider = new CodeActionProvider(autofixEngine);
+
+    // Register CodeAction provider
+    const codeActionDisposable = vscode.languages.registerCodeActionsProvider(
+      { scheme: 'file', language: 'javascript' },
+      codeActionProvider
+    );
+    disposables.push(codeActionDisposable);
+
+    const tsCodeActionDisposable = vscode.languages.registerCodeActionsProvider(
+      { scheme: 'file', language: 'typescript' },
+      codeActionProvider
+    );
+    disposables.push(tsCodeActionDisposable);
+
     // Set up scheduler callback
     analysisScheduler.setProcessingCallback(async (job) => {
       await fileAnalyzer.analyzeFile(job);
@@ -71,6 +113,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     await workspaceIndexer.buildIndex();
     Logger.info(`Workspace initialized: ${workspaceIndexer.getFileCount()} files indexed`);
 
+    // Initialize dependency graph from workspace
+    const sourceFiles = semanticManager.getProject().getSourceFiles();
+    await dependencyGraph.buildGraph(sourceFiles);
+
+    // Check for git
+    const hasGit = gitAnalyzer.isGitAvailable();
+    Logger.info(`Git integration: ${hasGit ? 'enabled' : 'disabled'}`);
+
     // Register event listeners
     registerEventListeners(context);
 
@@ -78,7 +128,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     registerCommands(context);
 
     Logger.info(
-      `CodeGuard activated successfully (${ruleRegistry.getRuleCount()} rules loaded)`
+      `CodeGuard v2 activated successfully (${ruleRegistry.getRuleCount()} rules, dependency graph, git-aware analysis, complexity metrics)`
     );
   } catch (err) {
     Logger.initialize();
@@ -257,6 +307,94 @@ function registerCommands(context: vscode.ExtensionContext): void {
   );
 
   disposables.push(openSettings);
+
+  // V2 Commands
+
+  // Detect dead code
+  const detectDeadCode = vscode.commands.registerCommand(
+    'codeguard.detectDeadCode',
+    async () => {
+      const editor = vscode.window.activeTextEditor;
+      if (!editor) {
+        vscode.window.showInformationMessage('No file open');
+        return;
+      }
+
+      const sourceFile = semanticManager.getProject().getSourceFileOrThrow(editor.document.uri.fsPath);
+      const deadCodeIssues = deadCodeDetector.detectDeadCode(sourceFile);
+      
+      if (deadCodeIssues.length === 0) {
+        vscode.window.showInformationMessage('No dead code detected');
+      } else {
+        vscode.window.showWarningMessage(`Found ${deadCodeIssues.length} dead code issues`);
+      }
+      Logger.info(`Dead code analysis: ${deadCodeIssues.length} issues`);
+    }
+  );
+
+  disposables.push(detectDeadCode);
+
+  // Analyze complexity
+  const analyzeComplexity = vscode.commands.registerCommand(
+    'codeguard.analyzeComplexity',
+    async () => {
+      const editor = vscode.window.activeTextEditor;
+      if (!editor) {
+        vscode.window.showInformationMessage('No file open');
+        return;
+      }
+
+      const sourceFile = semanticManager.getProject().getSourceFileOrThrow(editor.document.uri.fsPath);
+      const result = complexityAnalyzer.analyzeFile(sourceFile);
+      
+      const message = `Cyclomatic: ${result.metrics.cyclomaticComplexity}, Cognitive: ${result.metrics.cognitiveComplexity}, LOC: ${result.metrics.linesOfCode}`;
+      vscode.window.showInformationMessage(message);
+      Logger.info(`Complexity analysis: ${message}`);
+    }
+  );
+
+  disposables.push(analyzeComplexity);
+
+  // Show circular dependencies
+  const showCircularDeps = vscode.commands.registerCommand(
+    'codeguard.showCircularDependencies',
+    async () => {
+      const cycles = dependencyGraph.getCircularDependencies();
+      
+      if (cycles.length === 0) {
+        vscode.window.showInformationMessage('No circular dependencies detected');
+      } else {
+        const cycleInfo = cycles.map(c => c.cycle.join(' -> ')).join('\n');
+        vscode.window.showWarningMessage(`Found ${cycles.length} circular dependencies:\n${cycleInfo}`);
+      }
+
+      Logger.info(`Circular dependencies: ${cycles.length} found`);
+    }
+  );
+
+  disposables.push(showCircularDeps);
+
+  // Git-aware analysis (changed files only)
+  const gitAwareAnalysis = vscode.commands.registerCommand(
+    'codeguard.gitAwareAnalysis',
+    async () => {
+      const changed = await gitAnalyzer.getChangedFiles();
+      
+      if (changed.length === 0) {
+        vscode.window.showInformationMessage('No git-tracked changes found');
+        return;
+      }
+
+      for (const change of changed) {
+        analysisScheduler.enqueue(change.filePath, 'HIGH');
+      }
+
+      vscode.window.showInformationMessage(`Queued ${changed.length} changed files for analysis`);
+      Logger.info(`Git-aware analysis: ${changed.length} files queued`);
+    }
+  );
+
+  disposables.push(gitAwareAnalysis);
 }
 
 /**

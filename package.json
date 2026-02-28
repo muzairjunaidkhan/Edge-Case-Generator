@@ -1,8 +1,8 @@
 {
   "name": "codeguard",
-  "displayName": "CodeGuard",
-  "description": "Local, offline static analysis engine for JavaScript and TypeScript. Analysis triggers on file save only. No network calls.",
-  "version": "0.1.0",
+  "displayName": "CodeGuard v2",
+  "description": "Advanced local, offline static analysis for JavaScript/TypeScript. 40+ semantic rules, dependency graph, dead code detection, complexity metrics, git-aware analysis, React support, quick fixes, and autofix engine.",
+  "version": "0.2.0",
   "publisher": "codeguard",
   "engines": {
     "vscode": "^1.85.0"
@@ -68,6 +68,22 @@
       {
         "command": "codeguard.openSettings",
         "title": "CodeGuard: Open Settings"
+      },
+      {
+        "command": "codeguard.detectDeadCode",
+        "title": "CodeGuard v2: Detect Dead Code"
+      },
+      {
+        "command": "codeguard.analyzeComplexity",
+        "title": "CodeGuard v2: Analyze Complexity"
+      },
+      {
+        "command": "codeguard.showCircularDependencies",
+        "title": "CodeGuard v2: Show Circular Dependencies"
+      },
+      {
+        "command": "codeguard.gitAwareAnalysis",
+        "title": "CodeGuard v2: Git-Aware Analysis (Changed Files)"
       }
     ]
   },
