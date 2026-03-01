@@ -81,7 +81,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     complexityAnalyzer = new ComplexityAnalyzer();
     deadCodeDetector = new DeadCodeDetector(semanticManager.getProject());
     autofixEngine = new AutofixEngine();
-    codeActionProvider = new CodeActionProvider(autofixEngine);
+    codeActionProvider = new CodeActionProvider(autofixEngine, semanticManager);
 
     // Register CodeAction provider
     const codeActionDisposable = vscode.languages.registerCodeActionsProvider(
@@ -159,6 +159,11 @@ function registerEventListeners(context: vscode.ExtensionContext): void {
     }
 
     Logger.info(`File saved: ${filePath}`);
+
+    // Refresh source file in ts-morph project with latest content
+    // so re-analysis reflects current state and stale diagnostics are cleared
+    semanticManager.getSourceFile(filePath, doc.getText());
+
     analysisScheduler.enqueue(filePath, 'HIGH');
   });
 
@@ -274,7 +279,7 @@ function registerCommands(context: vscode.ExtensionContext): void {
     async () => {
       Logger.info('Cache cleared');
       cacheManager.clear();
-      
+
       const editor = vscode.window.activeTextEditor;
       if (editor) {
         const filePath = editor.document.fileName;
@@ -311,6 +316,35 @@ function registerCommands(context: vscode.ExtensionContext): void {
   // V2 Commands
 
   // Detect dead code
+  // Clear all analysis (hide all diagnostics)
+  const clearAnalysis = vscode.commands.registerCommand(
+    'codeguard.clearAnalysis',
+    () => {
+      diagnosticsManager.clearAll();
+      vscode.window.showInformationMessage('All CodeGuard diagnostics cleared');
+      Logger.info('All diagnostics cleared');
+    }
+  );
+
+  disposables.push(clearAnalysis);
+
+  // Clear current file analysis
+  const clearFileAnalysis = vscode.commands.registerCommand(
+    'codeguard.clearFileAnalysis',
+    () => {
+      const editor = vscode.window.activeTextEditor;
+      if (!editor) {
+        vscode.window.showInformationMessage('No file open');
+        return;
+      }
+      diagnosticsManager.clearDiagnostics(editor.document.uri);
+      vscode.window.showInformationMessage('File diagnostics cleared');
+      Logger.info(`Diagnostics cleared for ${editor.document.uri.fsPath}`);
+    }
+  );
+
+  disposables.push(clearFileAnalysis);
+
   const detectDeadCode = vscode.commands.registerCommand(
     'codeguard.detectDeadCode',
     async () => {
@@ -320,9 +354,24 @@ function registerCommands(context: vscode.ExtensionContext): void {
         return;
       }
 
-      const sourceFile = semanticManager.getProject().getSourceFileOrThrow(editor.document.uri.fsPath);
+      // Ensure the source file is up-to-date with editor content
+      const sourceFile = semanticManager.getSourceFile(
+        editor.document.uri.fsPath,
+        editor.document.getText()
+      );
+      if (!sourceFile) {
+        vscode.window.showErrorMessage('Failed to parse the current file');
+        return;
+      }
+
       const deadCodeIssues = deadCodeDetector.detectDeadCode(sourceFile);
-      
+
+      // Push dead code issues as inline diagnostics
+      diagnosticsManager.setDiagnostics(
+        editor.document.uri,
+        deadCodeIssues
+      );
+
       if (deadCodeIssues.length === 0) {
         vscode.window.showInformationMessage('No dead code detected');
       } else {
@@ -346,7 +395,7 @@ function registerCommands(context: vscode.ExtensionContext): void {
 
       const sourceFile = semanticManager.getProject().getSourceFileOrThrow(editor.document.uri.fsPath);
       const result = complexityAnalyzer.analyzeFile(sourceFile);
-      
+
       const message = `Cyclomatic: ${result.metrics.cyclomaticComplexity}, Cognitive: ${result.metrics.cognitiveComplexity}, LOC: ${result.metrics.linesOfCode}`;
       vscode.window.showInformationMessage(message);
       Logger.info(`Complexity analysis: ${message}`);
@@ -360,7 +409,7 @@ function registerCommands(context: vscode.ExtensionContext): void {
     'codeguard.showCircularDependencies',
     async () => {
       const cycles = dependencyGraph.getCircularDependencies();
-      
+
       if (cycles.length === 0) {
         vscode.window.showInformationMessage('No circular dependencies detected');
       } else {
@@ -379,7 +428,7 @@ function registerCommands(context: vscode.ExtensionContext): void {
     'codeguard.gitAwareAnalysis',
     async () => {
       const changed = await gitAnalyzer.getChangedFiles();
-      
+
       if (changed.length === 0) {
         vscode.window.showInformationMessage('No git-tracked changes found');
         return;

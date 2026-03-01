@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { AutofixEngine } from '../engine/autofixEngine';
+import { SemanticManager } from '../engine/semanticManager';
 import { Issue } from '../types';
 
 /**
@@ -8,9 +9,11 @@ import { Issue } from '../types';
  */
 export class CodeActionProvider implements vscode.CodeActionProvider {
   private autofixEngine: AutofixEngine;
+  private semanticManager: SemanticManager;
 
-  constructor(autofixEngine: AutofixEngine) {
+  constructor(autofixEngine: AutofixEngine, semanticManager: SemanticManager) {
     this.autofixEngine = autofixEngine;
+    this.semanticManager = semanticManager;
   }
 
   /**
@@ -151,10 +154,12 @@ export class CodeActionProvider implements vscode.CodeActionProvider {
   }
 
   /**
-   * Mock: Get source file (in real implementation, would get from SemanticManager).
+   * Get source file from SemanticManager for the given document.
    */
   private getSourceFile(document: vscode.TextDocument): any {
-    // This would be replaced with actual source file acquisition
-    return null;
+    return this.semanticManager.getSourceFile(
+      document.uri.fsPath,
+      document.getText()
+    ) || null;
   }
 }

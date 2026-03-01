@@ -74,6 +74,14 @@
         "title": "CodeGuard v2: Detect Dead Code"
       },
       {
+        "command": "codeguard.clearAnalysis",
+        "title": "CodeGuard: Clear All Analysis"
+      },
+      {
+        "command": "codeguard.clearFileAnalysis",
+        "title": "CodeGuard: Clear Current File Analysis"
+      },
+      {
         "command": "codeguard.analyzeComplexity",
         "title": "CodeGuard v2: Analyze Complexity"
       },
